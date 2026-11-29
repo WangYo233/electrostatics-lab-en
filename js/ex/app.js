@@ -27,6 +27,8 @@
     const defaultColor = source ? (source.q > 0 ? EL.C.pos : EL.C.neg) : isPoint ? EL.C.mark : EL.C.geom;
     const saveLook = changes => { W.appearance[hit.key] = Object.assign({}, W.appearance[hit.key], changes); U.store.set('ex:appearance', W.appearance); if (W.last) W.show(...W.last); };
     const children = [h('b', null, hit.title)];
+    const labelScale = U.store.get('ex:labelScale', 1);
+    children.push(K.slider({ label: 'Label size', min: 0.7, max: 1.8, step: 0.05, val: labelScale, on: v => { U.store.set('ex:labelScale', v); U.$('#labels').style.setProperty('--lbl', v); } }));
     if (isCharge || isPoint || isGeometry) {
       const color = h('input', { type: 'color', value: look.color || U.toHex(defaultColor), 'aria-label': 'Color' });
       color.addEventListener('input', () => saveLook({ color: color.value }));
@@ -58,6 +60,7 @@
   };
   window.addEventListener('DOMContentLoaded', () => {
     try { W.init(); } catch (e) { U.$('#stage').replaceChildren(h('p.err', null, 'WebGL could not be initialized, so the 3D view cannot be shown. Reason: ' + e.message)); return; }
+    U.$('#labels').style.setProperty('--lbl', U.store.get('ex:labelScale', 1));
     U.$('#stage').after(U.$('#caption')); U.$('#caption').classList.add('glass');
     U.$('#gl').addEventListener('contextmenu', openElementStyle);
     document.addEventListener('pointerdown', e => { if (!U.$('#elementStyle').contains(e.target)) U.$('#elementStyle').hidden = true; });
