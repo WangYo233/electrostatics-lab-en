@@ -3,6 +3,8 @@
 // URL: examples.html?mode=add (?mode=teacher is also accepted) opens Add problems; examples.html?model=<lab model id> opens the first worked problem of that model
 (function (EL) {
   const U = EL.U, h = U.h, K = EL.UI, X = EL.EX, W = X.W;
+  const appearanceUndo = [];
+  const rememberAppearance = undo => { appearanceUndo.push(undo); if (appearanceUndo.length > 50) appearanceUndo.shift(); };
   // The internal mode name is still 'teacher' (the style selectors body[data-exmode] depend on it); the interface text is "Add problems"
   X.setMode = function (m, now) {
     if (!now && document.body.dataset.exmode !== m && EL.motion) return EL.motion.swap(() => X.setMode(m, true));
@@ -25,16 +27,16 @@
     const menu = U.$('#elementStyle'), look = W.appearance[hit.key] || {}, isCharge = hit.type === 'charge', isPoint = hit.type === 'point', isGeometry = hit.type === 'geometry';
     const source = isCharge && W.last && W.last[1].R.sources.find(s => s.label === hit.key);
     const defaultColor = source ? (source.q > 0 ? EL.C.pos : EL.C.neg) : isPoint ? EL.C.mark : EL.C.geom;
-    const saveLook = changes => { W.appearance[hit.key] = Object.assign({}, W.appearance[hit.key], changes); U.store.set('ex:appearance', W.appearance); if (W.last) W.show(...W.last); };
+    const saveLook = (changes, live) => { W.appearance[hit.key] = Object.assign({}, W.appearance[hit.key], changes); U.store.set('ex:appearance', W.appearance); if (W.last) W.show(...W.last); };
     const children = [h('b', null, hit.title)];
     const labelScale = U.store.get('ex:labelScale', 1);
-    children.push(K.slider({ label: 'Label size', min: 0.7, max: 1.8, step: 0.05, val: labelScale, on: v => { U.store.set('ex:labelScale', v); U.$('#labels').style.setProperty('--lbl', v); } }));
+    children.push(K.slider({ label: 'Label size', min: 0.7, max: 1.8, step: 0.05, val: labelScale, on: (v, live) => { if (!live && v !== labelScale) rememberAppearance(() => { U.store.set('ex:labelScale', labelScale); U.$('#labels').style.setProperty('--lbl', labelScale); }); U.store.set('ex:labelScale', v); U.$('#labels').style.setProperty('--lbl', v); } }));
     if (isCharge || isPoint || isGeometry) {
       const color = h('input', { type: 'color', value: look.color || U.toHex(defaultColor), 'aria-label': 'Color' });
-      color.addEventListener('input', () => saveLook({ color: color.value }));
+      color.addEventListener('change', () => { const old = look.color; rememberAppearance(() => { if (old == null) delete W.appearance[hit.key].color; else W.appearance[hit.key].color = old; U.store.set('ex:appearance', W.appearance); if (W.last) W.show(...W.last); }); saveLook({ color: color.value }); });
       children.push(h('label.row.wrap', null, h('span', null, 'Color'), color));
     }
-    if (isCharge || isPoint) children.push(K.slider({ label: isCharge ? 'Charge display size' : 'Probe marker size', min: 0.6, max: 2.4, step: 0.1, val: look.size || 1, on: v => saveLook({ size: v }) }));
+    if (isCharge || isPoint) children.push(K.slider({ label: isCharge ? 'Charge display size' : 'Point marker size', min: 0.6, max: 2.4, step: 0.1, val: look.size || 1, on: (v, live) => { if (!live && v !== (look.size || 1)) { const old = look.size; rememberAppearance(() => { if (old == null) delete W.appearance[hit.key].size; else W.appearance[hit.key].size = old; U.store.set('ex:appearance', W.appearance); if (W.last) W.show(...W.last); }); } saveLook({ size: v }, live); } }));
     children.push(h('hr'), K.check('Show labels', W.layers.labels, value => {
       W.layers.labels = value; X.renderChips(); if (W.last) W.show(...W.last); openElementStyle(e);
     }));
@@ -44,7 +46,7 @@
     if (own >= 0) children.push(K.check('Show this element’s label', W.r.isLabelVisible(labels[own], own), value => W.r.setLabelVisible(keyOf(labels[own], own), value)));
     if (labels.length) children.push(h('details', null, h('summary', null, 'Individual labels'), labels.map((label, i) =>
       K.check(U.plain(label.text), W.r.isLabelVisible(label, i), value => W.r.setLabelVisible(keyOf(label, i), value)))));
-    children.push(K.btn('Restore default labels and positions', () => { W.r.resetLabels(); menu.hidden = true; }, 'mini'), h('small', null, 'Right-click a label to hide or reset it. Hold a label, then drag it near its element.'));
+    children.push(K.btn('Undo last appearance change', () => { const undo = appearanceUndo.pop(); if (undo) undo(); openElementStyle(e); }, 'mini'), K.btn('Restore default labels and positions', () => { W.r.resetLabels(); menu.hidden = true; }, 'mini'), h('small', null, 'Right-click a label to hide or reset it. Hold a label, then drag it near its element.'));
     const fx = U.store.get('ex:fx', { glow: W.r.fx.glow, reveal: W.r.fx.reveal });
     const glow = K.check('Pulse charge glow (canvas-wide)', W.r.fx.glow, v => { W.r.fx.glow = v; fx.glow = v; U.store.set('ex:fx', fx); if (W.last) W.show(...W.last); });
     const reveal = K.check('Animate field-line drawing (when enabled)', W.r.fx.reveal, v => { W.r.fx.reveal = v; fx.reveal = v; U.store.set('ex:fx', fx); if (v) W.r.playReveal(); });
